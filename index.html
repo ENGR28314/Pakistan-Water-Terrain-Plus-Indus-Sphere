@@ -1,0 +1,191 @@
+<title>Pakistan Water, Terrain & Disaster-Risk Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: full-width teal hero, stat strip, filterable catalogue of dashboard sections grouped by theme, credits band. */
+:root{
+  --bg:#f5f7f6; --surface:#ffffff; --fg:#10242b; --muted:#506268; --line:#d6dedd;
+  --accent:#0b6e7f; --accent-fg:#ffffff; --hero:#0a3a46; --hero-fg:#eaf5f4; --sand:#c9a46a;
+  --font-d:"Space Grotesk",system-ui,sans-serif; --font-b:Inter,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1a1f; --surface:#122830; --fg:#e6f0ef; --muted:#9bb0b3; --line:#244048;
+  --accent:#4cc3d6; --accent-fg:#06222a; --hero:#08272f; --hero-fg:#eaf5f4; --sand:#d3b27b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1a1f; --surface:#122830; --fg:#e6f0ef; --muted:#9bb0b3; --line:#244048;
+  --accent:#4cc3d6; --accent-fg:#06222a; --hero:#08272f; --hero-fg:#eaf5f4; --sand:#d3b27b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--font-b)}
+h1,h2,h3{font-family:var(--font-d);line-height:1.15;text-wrap:balance;margin:0}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.hero{background:var(--hero);color:var(--hero-fg);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 3.5rem);padding-bottom:3.5rem;position:relative;overflow:hidden}
+.hero .wrap{position:relative;z-index:1}
+.eyebrow{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--sand);font-weight:600}
+.hero h1{font-size:clamp(2rem,6vw,3.6rem);margin:.6rem 0 1rem;max-width:18ch}
+.hero p{max-width:60ch;font-size:1.1rem;color:#cfe3e2;margin:0 0 1.8rem}
+.btns{display:flex;flex-wrap:wrap;gap:.8rem}
+.btn{display:inline-block;padding:.8rem 1.3rem;border-radius:6px;font-weight:600;text-decoration:none;border:2px solid var(--sand);font-family:var(--font-d)}
+.btn.primary{background:var(--sand);color:#10242b}
+.btn.ghost{color:var(--hero-fg);border-color:#4f7a84}
+.contours{position:absolute;inset:0;width:100%;height:100%;opacity:.35}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:-1.6rem;position:relative;z-index:2;border-radius:6px;overflow:hidden}
+.stat{background:var(--surface);padding:1rem 1.1rem}
+.stat b{display:block;font:700 1.9rem var(--font-d);color:var(--accent);font-variant-numeric:tabular-nums}
+.stat span{font-size:.85rem;color:var(--muted)}
+section{padding-block:3rem}
+h2{font-size:clamp(1.5rem,3.5vw,2.1rem);margin-bottom:.5rem}
+.lead{color:var(--muted);max-width:62ch;margin:0 0 1.5rem}
+.tools{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:1.5rem}
+.tools input{flex:1 1 240px;min-width:0;padding:.7rem .9rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);font:inherit}
+.chip{padding:.5rem .85rem;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--fg);font:500 .85rem var(--font-b);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1rem 1.1rem;min-width:0}
+.card small{display:block;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.35rem}
+.card h3{font-size:1.02rem;margin-bottom:.35rem}
+.card p{margin:0;font-size:.9rem;color:var(--muted)}
+.empty{color:var(--muted);padding:1rem 0}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.5rem}
+.feat div{border-top:3px solid var(--accent);padding-top:.8rem}
+.feat h3{font-size:1.1rem;margin-bottom:.4rem}
+.feat p{margin:0;color:var(--muted);font-size:.95rem}
+.credit{background:var(--hero);color:var(--hero-fg)}
+.credit .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2rem}
+.credit h2{color:var(--hero-fg)}
+.credit p{margin:.3rem 0;color:#cfe3e2}
+.credit .name{font:700 1.3rem var(--font-d);color:var(--sand)}
+footer{padding-block:1.6rem;font-size:.85rem;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}.card:hover{border-color:var(--accent)}}
+</style>
+
+<header class="hero">
+  <svg class="contours" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke="#4f9aa8" stroke-width="1.2">
+      <path d="M-20 330 C200 250 330 330 520 250 S860 150 1220 210"/>
+      <path d="M-20 300 C200 220 330 300 520 220 S860 120 1220 180"/>
+      <path d="M-20 270 C200 190 330 270 520 190 S860 90 1220 150"/>
+      <path d="M-20 240 C200 160 330 240 520 160 S860 60 1220 120"/>
+      <path d="M-20 210 C200 130 330 210 520 130 S860 30 1220 90"/>
+      <path d="M-20 360 C200 280 330 360 520 280 S860 180 1220 240"/>
+    </g>
+  </svg>
+  <div class="wrap">
+    <div class="eyebrow">Interactive dashboard · Pakistan</div>
+    <h1>Pakistan Water, Terrain &amp; Disaster-Risk Explorer</h1>
+    <p>Rivers, dams, the Indus Plain, irrigation, climate, mountains and flood risk in one place, with satellite evapotranspiration modelling, hydraulic calculators and the security and government bodies that work across these sectors.</p>
+    <div class="btns">
+      <a class="btn primary" id="launch" href="#sections">Browse the sections</a>
+      <a class="btn ghost" href="#about">What is inside</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="stats" aria-label="Project at a glance">
+    <div class="stat"><b>48</b><span>dashboard sections</span></div>
+    <div class="stat"><b>1,023</b><span>organisation logos</span></div>
+    <div class="stat"><b>47</b><span>Army emblems</span></div>
+    <div class="stat"><b>32</b><span>federal ministries</span></div>
+  </div>
+
+  <section id="about">
+    <h2>What you can do with it</h2>
+    <p class="lead">Each section is a table, map, chart or calculator you can search, filter, sort and download.</p>
+    <div class="feat">
+      <div><h3>Explore the Indus system</h3><p>Rivers, dams and barrages, link canals, WAPDA telemetry, the Indus Plain doabs, waterlogging and the delta salinity survey.</p></div>
+      <div><h3>Run the models</h3><p>Hydraulic calculators and a SEBAL evapotranspiration engine with a field-measurement validation tab: RMSE, bias, R² and pass/fail criteria.</p></div>
+      <div><h3>Chart any table</h3><p>Every data table has search, filters, CSV download and a Chart this table panel for bar, line, scatter, pie, histogram and map views.</p></div>
+      <div><h3>Upload your own data</h3><p>Drop in a file to see it on a map with charts and analytics.</p></div>
+    </div>
+  </section>
+
+  <section id="sections">
+    <h2>Dashboard sections</h2>
+    <p class="lead">Search the catalogue or pick a theme.</p>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search sections, e.g. salinity, dams, SEBAL" aria-label="Search sections">
+    </div>
+    <div class="tools" id="chips" role="group" aria-label="Filter by theme"></div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty" hidden>No section matches that search.</p>
+  </section>
+</main>
+
+<div class="credit">
+  <div class="wrap" style="padding-block:3rem">
+    <div>
+      <h2>Created by</h2>
+      <p class="name">Engr. Syed Hassan Iqbal Shah</p>
+      <p>PEC Registration: ELECT/28314</p>
+    </div>
+    <div>
+      <h2>Dedication</h2>
+      <p>Dedicated to ISPR, the Inter-Services Public Relations of Pakistan.</p>
+    </div>
+  </div>
+</div>
+
+<footer class="wrap">
+  Independent educational project. It is not an official publication of, and is not affiliated with, any organisation, ministry or armed force shown in it. Figures are indicative; verify against WAPDA, IRSA, PMD, NDMA, the Ministry of Water Resources and provincial departments before formal use. Logos belong to their owners.
+</footer>
+
+<script>
+// Set this to the address of the deployed Streamlit app (for example https://your-app.streamlit.app).
+const APP_URL = "";
+
+const S = [
+ ["Overview","Water & Terrain","Start here: national picture of water, terrain and risk."],
+ ["Provinces","Water & Terrain","Province-level profiles and comparisons."],
+ ["Rivers","Water & Terrain","The Indus and its tributaries."],
+ ["Indus Plain: Geography, Doabs, Salinity & Cropping","Water & Terrain","Boundaries, doabs, cross-section, waterlogging and crop calendar."],
+ ["Dams & Barrages","Water & Terrain","Major storage and diversion structures."],
+ ["Pakistan Ports & Port Facilities","Water & Terrain","Interactive map of seaports, dry ports, fish harbours, naval bases and shipyards."],
+ ["Potohar Dams, Irrigation Budget & Flooding Guide","Irrigation","Potohar small dams, budgets and flood guidance."],
+ ["Causes of Irrigation Water Shortfall in Pakistan","Irrigation","Losses, storage, climate, provincial drivers and solutions."],
+ ["Link Canals","Irrigation","Inter-river link canals and their roles."],
+ ["WAPDA Telemetry Network","Irrigation","Real-time river and reservoir monitoring stations."],
+ ["Climatic Regions","Land & Climate","Climate zones across the country."],
+ ["Mountain Ranges","Land & Climate","Himalaya, Karakoram, Hindu Kush and more."],
+ ["Lakes","Land & Climate","Natural and artificial lakes."],
+ ["Deserts","Land & Climate","Thar, Cholistan, Thal, Kharan."],
+ ["Forests","Land & Climate","Forest types and cover."],
+ ["National Parks","Land & Climate","Protected areas."],
+ ["Indus Delta Soil Salinity (EMI Survey)","Water & Terrain","Electromagnetic-induction salinity survey of the delta."],
+ ["Disaster Risk Context","Risk & Policy","Floods, droughts and other hazards."],
+ ["Socio-Economic & Agro-Economic","Risk & Policy","Population, agriculture and economy."],
+ ["Geo-Political & Strategic","Risk & Policy","Strategic context of shared waters."],
+ ["China Hydropower (CPEC)","Risk & Policy","Chinese-backed hydropower projects."],
+ ["Chenab Projects, Flow Concerns & Indus Waters Treaty","Risk & Policy","Upstream projects and the treaty."],
+ ["Interactive Hydraulic Models","Models & Tools","Hydraulic calculators you can adjust."],
+ ["SEBAL Evapotranspiration Engine","Models & Tools","Satellite ET modelling with field validation."],
+ ["Upload File → Map, Charts & Analytics","Models & Tools","Turn your own file into maps and charts."],
+ ["Pakistan Army's Role Across Sectors","Organisations","Corps, schools and emblems."],
+ ["Pakistan Navy's Role Across This Project's Sectors","Organisations","Navy roles and insignia."],
+ ["Solar Energy Sectors","Energy & Resources","Solar sector overview."],
+ ["Mining Sectors","Energy & Resources","Mineral and mining sectors."],
+ ["Dry Fruit Sector","Energy & Resources","Dry fruit production and trade."],
+ ["CrewAI Sector Agents","Models & Tools","Sector agents built with CrewAI."],
+ ["AI Agents (CrewAI)","Models & Tools","Ask questions through AI agents."],
+ ["Search Everything","Models & Tools","One search across all data."],
+ ["Sources","Risk & Policy","References and data sources."]
+];
+const themes = ["All"].concat([...new Set(S.map(x=>x[1]))]);
+let theme = "All";
+const grid = document.getElementById("grid"), q = document.getElementById("q"),
+      chips = document.getElementById("chips"), empty = document.getElementById("empty");
+function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function draw(){
+  const t = q.value.trim().toLowerCase();
+  const rows = S.filter(x=>(theme==="All"||x[1]===theme)&&(!t||(x[0]+" "+x[2]).toLowerCase().includes(t)));
+  grid.innerHTML = rows.map(x=>`<div class="card"><small>${esc(x[1])}</small><h3>${esc(x[0])}</h3><p>${esc(x[2])}</p></div>`).join("");
+  empty.hidden = rows.length>0;
+  chips.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed", c.dataset.t===theme));
+}
+themes.forEach(t=>{const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=t;b.dataset.t=t;
+  b.onclick=()=>{theme=t;draw()};chips.appendChild(b)});
+q.addEventListener("input",draw);
+if(APP_URL){const a=document.getElementById("launch");a.href=APP_URL;a.textContent="Launch the dashboard";a.target="_blank";a.rel="noopener"}
+draw();
+</script>
