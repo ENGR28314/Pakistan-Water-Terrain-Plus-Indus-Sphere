@@ -1,135 +1,114 @@
+"""Simulated 12-month city/basin telemetry for IndusSphere Pakistan.
+
+This module intentionally generates synthetic screening data. It does not claim to
+be an observation archive or a substitute for WAPDA/PMD gauge records.
 """
-telemetry_engine.py
-Standalone simulation/visualization engine for river-basin telemetry data
-(daily gauge/discharge-style readings). Analyzes which basin reports the
-highest average telemetry variance.
+from __future__ import annotations
 
-Context: under the Indus Waters Treaty (IWT) Article VI, Pakistan and India
-exchange daily gauge/discharge readings, reservoir releases and canal
-withdrawals through the Permanent Indus Commission (PIC). Real PIC-exchanged
-telemetry isn't publicly published, so this engine generates a clearly
-illustrative/synthetic daily discharge series per basin to demonstrate the
-variance-analysis workflow — the same functions work unchanged on a real
-telemetry CSV (Date, Basin, Discharge_cumecs columns) once one is available,
-including via the app's Upload File → Map & Charts tab.
-
-Run standalone:
-    python telemetry_engine.py --days 90 --seed 7 --out telemetry_variance.png
-
-Or import into the Streamlit app:
-    from telemetry_engine import generate_synthetic_telemetry, compute_basin_variance
-"""
-
-import argparse
-
+import hashlib
+from datetime import date
 import numpy as np
 import pandas as pd
 
-DEFAULT_BASINS = ["Indus", "Jhelum", "Chenab", "Ravi", "Sutlej", "Kabul"]
-
-# Illustrative baseline mean discharge (cumecs) and day-to-day volatility
-# factor per basin — loosely reflects relative scale (Indus largest) and
-# monsoon-driven flashiness (eastern rivers / Kabul more variable). NOT
-# measured or officially reported figures.
-_BASIN_PROFILE = {
-    "Indus":  {"mean": 5500, "volatility": 0.18},
-    "Jhelum": {"mean": 900,  "volatility": 0.30},
-    "Chenab": {"mean": 1600, "volatility": 0.28},
-    "Ravi":   {"mean": 250,  "volatility": 0.45},
-    "Sutlej": {"mean": 300,  "volatility": 0.40},
-    "Kabul":  {"mean": 700,  "volatility": 0.35},
+CITY_CONFIG = {
+    "Sialkot": {
+        "basin": "Chenab",
+        "rain_peak": 210.0,
+        "rain_base": 18.0,
+        "discharge_base": 950.0,
+        "discharge_amp": 520.0,
+        "level_base": 2.6,
+        "level_amp": 0.75,
+        "temp_base": 25.0,
+        "rain_phase": 6.5,
+        "discharge_phase": 6.0,
+    },
+    "Jhelum": {
+        "basin": "Jhelum",
+        "rain_peak": 190.0,
+        "rain_base": 15.0,
+        "discharge_base": 1150.0,
+        "discharge_amp": 700.0,
+        "level_base": 3.0,
+        "level_amp": 0.85,
+        "temp_base": 23.0,
+        "rain_phase": 6.0,
+        "discharge_phase": 5.7,
+    },
+    "Lahore": {
+        "basin": "Ravi",
+        "rain_peak": 175.0,
+        "rain_base": 12.0,
+        "discharge_base": 520.0,
+        "discharge_amp": 360.0,
+        "level_base": 2.1,
+        "level_amp": 0.65,
+        "temp_base": 26.0,
+        "rain_phase": 6.4,
+        "discharge_phase": 6.2,
+    },
 }
 
 
-def generate_synthetic_telemetry(basins=None, days: int = 90, seed=None) -> pd.DataFrame:
-    """
-    Build an illustrative daily discharge telemetry table: one row per
-    (date, basin) with a synthetic 'Discharge_cumecs' reading. NOT real
-    PIC-exchanged data — for demonstrating the variance-analysis workflow.
-    """
-    basins = basins or DEFAULT_BASINS
-    rng = np.random.default_rng(seed)
-    dates = pd.date_range(end=pd.Timestamp.today().normalize(), periods=days, freq="D")
+def _seed(city: str, period: str) -> int:
+    raw = f"IndusSphere|{city}|{period}".encode()
+    return int(hashlib.sha256(raw).hexdigest()[:8], 16)
 
+
+def simulate_12_month_telemetry(city: str, end: date | None = None) -> pd.DataFrame:
+    """Generate exactly 12 monthly synthetic telemetry observations."""
+    if city not in CITY_CONFIG:
+        raise ValueError(f"Unsupported city: {city}")
+    cfg = CITY_CONFIG[city]
+    end_ts = pd.Timestamp(end or pd.Timestamp.today()).to_period("M")
+    months = pd.period_range(end=end_ts, periods=12, freq="M")
     rows = []
-    for basin in basins:
-        profile = _BASIN_PROFILE.get(basin, {"mean": 500, "volatility": 0.3})
-        mean, vol = profile["mean"], profile["volatility"]
-        season = mean * 0.15 * np.sin(np.linspace(0, 3.14, days))
-        noise = rng.normal(0, mean * vol, days)
-        discharge = np.clip(mean + season + noise, a_min=mean * 0.05, a_max=None)
-        for d, val in zip(dates, discharge):
-            rows.append({"Date": d, "Basin": basin, "Discharge_cumecs": round(float(val), 1)})
+    for i, period in enumerate(months):
+        month = period.month
+        # Seasonal index: high in monsoon months, lower in winter/spring.
+        seasonal = max(0.0, np.sin((month - cfg["rain_phase"]) / 12 * 2 * np.pi))
+        discharge_season = max(0.0, np.sin((month - cfg["discharge_phase"]) / 12 * 2 * np.pi))
+        rng = np.random.default_rng(_seed(city, str(period)))
+        rainfall = max(0.0, cfg["rain_base"] + cfg["rain_peak"] * seasonal + rng.normal(0, 10))
+        discharge = max(20.0, cfg["discharge_base"] + cfg["discharge_amp"] * discharge_season + rainfall * 1.15 + rng.normal(0, 45))
+        level = max(0.2, cfg["level_base"] + cfg["level_amp"] * discharge_season + rainfall / 500 + rng.normal(0, 0.10))
+        temperature = cfg["temp_base"] + 10 * np.cos((month - 7) / 12 * 2 * np.pi) + rng.normal(0, 1.2)
+        rows.append({
+            "date": period.to_timestamp(how="end").normalize(),
+            "city": city,
+            "basin": cfg["basin"],
+            "rainfall_mm": round(float(rainfall), 1),
+            "river_discharge_m3s": round(float(discharge), 1),
+            "water_level_m": round(float(level), 2),
+            "temperature_c": round(float(temperature), 1),
+        })
     return pd.DataFrame(rows)
 
 
-def compute_basin_variance(
-    df: pd.DataFrame, value_col: str = "Discharge_cumecs", group_col: str = "Basin"
-) -> pd.DataFrame:
-    """
-    Compute mean, variance, std. dev. and reading count of `value_col` per
-    `group_col`, sorted by variance descending (highest-variance basin first).
-    Works on any telemetry table with those two columns — synthetic or real.
-    """
-    summary = (
-        df.groupby(group_col)[value_col]
-        .agg(mean="mean", variance="var", std="std", n="count")
-        .reset_index()
-        .sort_values("variance", ascending=False)
-        .reset_index(drop=True)
-    )
-    return summary
-
-
-def highest_variance_basin(
-    df: pd.DataFrame, value_col: str = "Discharge_cumecs", group_col: str = "Basin"
-) -> str:
-    """Return the name of the basin/group with the highest telemetry variance."""
-    summary = compute_basin_variance(df, value_col, group_col)
-    if summary.empty:
-        raise ValueError("No data to analyze.")
-    return summary.iloc[0][group_col]
-
-
-def plot_basin_variance(
-    summary_df: pd.DataFrame, out_path: str = "telemetry_variance.png", group_col: str = "Basin"
-) -> str:
-    """Render a bar chart of variance by basin with matplotlib and save it to out_path."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-    colors = ["#d62728" if i == 0 else "#1f77b4" for i in range(len(summary_df))]
-    ax.bar(summary_df[group_col], summary_df["variance"], color=colors)
-    ax.set_ylabel("Variance (cumecs²)")
-    ax.set_xlabel("River Basin")
-    ax.set_title("Discharge Telemetry Variance by River Basin")
-    plt.xticks(rotation=30, ha="right")
-    plt.tight_layout()
-    fig.savefig(out_path, dpi=150)
-    plt.close(fig)
-    return out_path
-
-
-def _main():
-    parser = argparse.ArgumentParser(
-        description="Analyze which river basin has the highest telemetry (discharge) variance."
-    )
-    parser.add_argument("--days", type=int, default=90, help="Number of synthetic daily readings per basin.")
-    parser.add_argument("--seed", type=int, default=None, help="Random seed for reproducibility.")
-    parser.add_argument("--out", type=str, default="telemetry_variance.png", help="Output chart path.")
-    args = parser.parse_args()
-
-    df = generate_synthetic_telemetry(days=args.days, seed=args.seed)
-    summary = compute_basin_variance(df)
-    print(summary.to_string(index=False))
-    top = summary.iloc[0]
-    print(f"\nHighest-variance basin: {top['Basin']} (variance = {top['variance']:.1f}, std = {top['std']:.1f} cumecs)")
-
-    out_path = plot_basin_variance(summary, args.out)
-    print(f"Chart saved to {out_path}")
-
-
-if __name__ == "__main__":
-    _main()
+def simulated_live_weather(city: str, now: pd.Timestamp | None = None) -> dict:
+    """Generate a deterministic, current-period synthetic weather snapshot."""
+    if city not in CITY_CONFIG:
+        raise ValueError(f"Unsupported city: {city}")
+    now = pd.Timestamp(now or pd.Timestamp.now())
+    cfg = CITY_CONFIG[city]
+    rng = np.random.default_rng(_seed(city, now.strftime("%Y-%m-%d-%H")))
+    month = now.month
+    seasonal = max(0.0, np.sin((month - cfg["rain_phase"]) / 12 * 2 * np.pi))
+    discharge_season = max(0.0, np.sin((month - cfg["discharge_phase"]) / 12 * 2 * np.pi))
+    rainfall_24h = max(0.0, cfg["rain_base"] / 4 + cfg["rain_peak"] * seasonal / 5 + rng.normal(0, 5))
+    rainfall_intensity = max(0.0, rainfall_24h / 6 + rng.normal(0, 1.5))
+    discharge = max(20.0, cfg["discharge_base"] + cfg["discharge_amp"] * discharge_season + rainfall_24h * 2 + rng.normal(0, 35))
+    level = max(0.2, cfg["level_base"] + cfg["level_amp"] * discharge_season + rainfall_24h / 450 + rng.normal(0, 0.08))
+    temperature = cfg["temp_base"] + 10 * np.cos((month - 7) / 12 * 2 * np.pi) + rng.normal(0, 1.0)
+    humidity = np.clip(48 + rainfall_intensity * 3.2 + seasonal * 20 + rng.normal(0, 4), 20, 98)
+    return {
+        "timestamp": now,
+        "city": city,
+        "basin": cfg["basin"],
+        "temperature_c": round(float(temperature), 1),
+        "rainfall_24h_mm": round(float(rainfall_24h), 1),
+        "rainfall_intensity_mm_h": round(float(rainfall_intensity), 1),
+        "humidity_pct": round(float(humidity), 1),
+        "river_discharge_m3s": round(float(discharge), 1),
+        "water_level_m": round(float(level), 2),
+    }
