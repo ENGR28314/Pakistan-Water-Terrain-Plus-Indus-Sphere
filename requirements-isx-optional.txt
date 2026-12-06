@@ -1,0 +1,15 @@
+# Optional extras for the sections ported from IndusSphere. The app runs without them (the matching
+# features show a notice instead). Install only what you need:
+#   pip install -r requirements-isx-optional.txt
+# Satellite SEBAL via Google Earth Engine (section "SEBAL (GEE) & Agentic Assessment")
+earthengine-api>=1.6,<2
+geemap>=0.36,<1
+geopandas>=1.0,<2
+streamlit-folium>=0.25,<1
+shapely>=2.0,<3
+pyogrio>=0.10,<1
+# OCR of scanned PDFs in "Data Analytics & Graphs" (also needs packages.txt: tesseract-ocr)
+PyMuPDF>=1.24,<2
+pytesseract>=0.3,<1
+# Agentic AI Command Centre (CrewAI)
+crewai[litellm]>=1.15.30,<2.0.0
